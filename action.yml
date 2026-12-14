@@ -235,7 +235,15 @@ runs:
         if grep -q 'typedef Obj (\* *ObjFunc) *(/\*arguments\*/)' src/*.h ; then
           # Packages compile against these headers too, and those with an
           # autoconf configure take only GAP_CPPFLAGS from sysinfo.gap
-          echo "CFLAGS=${CFLAGS:+$CFLAGS }-std=gnu17" >> "$GITHUB_ENV"
+          PKG_CFLAGS="-std=gnu17"
+
+          # Packages bundled with these GAP versions include configure scripts
+          # relying on implicit int (e.g. GRAPE 4.8.5), which GCC >= 14 rejects
+          # without -fpermissive; GCC < 14 warns that it is C++-only
+          if echo 'int x;' | ${CC:-gcc} -fpermissive -Werror -x c -c - -o /dev/null 2>/dev/null ; then
+            PKG_CFLAGS="$PKG_CFLAGS -fpermissive"
+          fi
+          echo "CFLAGS=${CFLAGS:+$CFLAGS }$PKG_CFLAGS" >> "$GITHUB_ENV"
           export CFLAGS="${CFLAGS:--g -O2} -std=gnu17"
         fi
 
