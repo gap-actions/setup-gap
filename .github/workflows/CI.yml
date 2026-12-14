@@ -92,3 +92,14 @@ jobs:
           $GAPROOT/gap -A <<GAPINPUT
             quit;
           GAPINPUT
+
+      # Old GAP releases bundle packages that build only with the CFLAGS
+      # this action exports, e.g. GRAPE 4.8.x, whose nauty22 configure
+      # relies on implicit int
+      - name: "Build GRAPE"
+        if: ${{ runner.os == 'Linux' }}
+        shell: bash
+        run: |
+          cd $GAPROOT/pkg
+          ../bin/BuildPackages.sh grape*
+          ! grep -qi '^grape' log/fail.log
