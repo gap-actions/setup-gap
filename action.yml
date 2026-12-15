@@ -233,18 +233,30 @@ runs:
         # GAP < 4.15 declares ObjFunc with an empty parameter list, which
         # C23 (the default since GCC 15) reads as taking no arguments
         if grep -q 'typedef Obj (\* *ObjFunc) *(/\*arguments\*/)' src/*.h ; then
-          # Packages compile against these headers too, and those with an
-          # autoconf configure take only GAP_CPPFLAGS from sysinfo.gap
-          PKG_CFLAGS="-std=gnu17"
+          # Only for compilers defaulting to C23: some packages pass CFLAGS
+          # to C++ compiles too, where clang rejects -std=gnu17
+          STD_CFLAGS=""
+          if ! echo 'int f(int (*g)()) { return g(1); }' |
+               ${CC:-gcc} -fsyntax-only -x c - 2>/dev/null ; then
+            STD_CFLAGS="-std=gnu17"
+          fi
+          PKG_CFLAGS="$STD_CFLAGS"
 
           # Packages bundled with these GAP versions include configure scripts
           # relying on implicit int (e.g. GRAPE 4.8.5), which GCC >= 14 rejects
           # without -fpermissive; GCC < 14 warns that it is C++-only
           if echo 'int x;' | ${CC:-gcc} -fpermissive -Werror -x c -c - -o /dev/null 2>/dev/null ; then
-            PKG_CFLAGS="$PKG_CFLAGS -fpermissive"
+            PKG_CFLAGS="${PKG_CFLAGS:+$PKG_CFLAGS }-fpermissive"
           fi
-          echo "CFLAGS=${CFLAGS:+$CFLAGS }$PKG_CFLAGS" >> "$GITHUB_ENV"
-          export CFLAGS="${CFLAGS:--g -O2} -std=gnu17"
+
+          # Packages compile against these headers too, and those with an
+          # autoconf configure take only GAP_CPPFLAGS from sysinfo.gap
+          if [[ -n "$PKG_CFLAGS" ]] ; then
+            echo "CFLAGS=${CFLAGS:+$CFLAGS }$PKG_CFLAGS" >> "$GITHUB_ENV"
+          fi
+          if [[ -n "$STD_CFLAGS" ]] ; then
+            export CFLAGS="${CFLAGS:--g -O2} $STD_CFLAGS"
+          fi
         fi
 
         if [[ "${{ runner.os }}" = "macOS" ]] ; then

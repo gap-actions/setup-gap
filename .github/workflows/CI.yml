@@ -93,6 +93,39 @@ jobs:
             quit;
           GAPINPUT
 
+      - name: "Test building packages needed for GAP actions"
+        shell: bash
+        if: ${{ matrix.os == 'ubuntu-latest' || matrix.os == 'macos-latest' }}
+        env:
+          GAP_PACKAGES_TO_BUILD: io json profiling
+        run: |
+          cd "$GAPROOT/pkg"
+          shopt -s extglob failglob
+
+          # json and profiling bundled with GAP 4.9 and 4.10 are C++ with a
+          # top-level file `version`, which shadows libc++'s header <version>
+          if [[ $RUNNER_OS == macOS ]] ; then
+            for pkg in $GAP_PACKAGES_TO_BUILD; do
+              if compgen -G "$pkg?(-*)/version" >/dev/null 2>&1 &&
+                 compgen -G "$pkg?(-*)/src/*.cc" >/dev/null 2>&1 ; then
+                continue
+              fi
+              PKGS+=" $pkg"
+            done
+            GAP_PACKAGES_TO_BUILD=$PKGS
+          fi
+
+          for pkg in $GAP_PACKAGES_TO_BUILD; do
+            ../bin/BuildPackages.sh --strict "$pkg"?(-*)/
+          done
+
+          $GAP -A <<GAPINPUT
+            QUIT_GAP( ForAll(
+              SplitString( GAPInfo.SystemEnvironment.GAP_PACKAGES_TO_BUILD, "", " " ),
+              pkg -> LoadPackage( pkg ) = true
+            ) );
+          GAPINPUT
+
       # Old GAP releases bundle packages that build only with the CFLAGS
       # this action exports, e.g. GRAPE 4.8.x, whose nauty22 configure
       # relies on implicit int
