@@ -100,14 +100,17 @@ jobs:
           GAP_PACKAGES_TO_BUILD: io json profiling
         run: |
           cd "$GAPROOT/pkg"
+          shopt -s extglob failglob
 
-          # json 2.0.x (GAP 4.9, 4.10) has a top-level file `version`, which
-          # shadows the C++ header <version> of libc++
-          if [[ $RUNNER_OS == macOS ]] && compgen -G 'json-2.0.*/' >/dev/null ; then
-            export GAP_PACKAGES_TO_BUILD=${GAP_PACKAGES_TO_BUILD/json/}
+          # json and profiling bundled with GAP 4.9 and 4.10 have a top-level
+          # file `version`, which shadows the C++ header <version> of libc++
+          if [[ $RUNNER_OS == macOS ]] ; then
+            for pkg in $GAP_PACKAGES_TO_BUILD; do
+              compgen -G "$pkg?(-*)/version" >/dev/null 2>&1 || PKGS+=" $pkg"
+            done
+            GAP_PACKAGES_TO_BUILD=$PKGS
           fi
 
-          shopt -s extglob failglob
           for pkg in $GAP_PACKAGES_TO_BUILD; do
             ../bin/BuildPackages.sh --strict "$pkg"?(-*)/
           done
