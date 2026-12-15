@@ -102,11 +102,15 @@ jobs:
           cd "$GAPROOT/pkg"
           shopt -s extglob failglob
 
-          # json and profiling bundled with GAP 4.9 and 4.10 have a top-level
-          # file `version`, which shadows the C++ header <version> of libc++
+          # json and profiling bundled with GAP 4.9 and 4.10 are C++ with a
+          # top-level file `version`, which shadows libc++'s header <version>
           if [[ $RUNNER_OS == macOS ]] ; then
             for pkg in $GAP_PACKAGES_TO_BUILD; do
-              compgen -G "$pkg?(-*)/version" >/dev/null 2>&1 || PKGS+=" $pkg"
+              if compgen -G "$pkg?(-*)/version" >/dev/null 2>&1 &&
+                 compgen -G "$pkg?(-*)/src/*.cc" >/dev/null 2>&1 ; then
+                continue
+              fi
+              PKGS+=" $pkg"
             done
             GAP_PACKAGES_TO_BUILD=$PKGS
           fi
