@@ -233,9 +233,16 @@ runs:
         # GAP < 4.15 declares ObjFunc with an empty parameter list, which
         # C23 (the default since GCC 15) reads as taking no arguments
         if grep -q 'typedef Obj (\* *ObjFunc) *(/\*arguments\*/)' src/*.h ; then
+          # Set -std=gnu17 only if the compiler needs it: GAP < 4.12 passes
+          # these flags to C++ files, too, and there Clang rejects this one
+          STD_CFLAGS=""
+          if echo 'char is_c23[__STDC_VERSION__ > 201710L ? 1 : -1];' | ${CC:-gcc} $CFLAGS -x c -c - -o /dev/null 2>/dev/null ; then
+            STD_CFLAGS="-std=gnu17"
+          fi
+
           # Packages compile against these headers too, and those with an
           # autoconf configure take only GAP_CPPFLAGS from sysinfo.gap
-          PKG_CFLAGS="-std=gnu17"
+          PKG_CFLAGS="$STD_CFLAGS"
 
           # Packages bundled with these GAP versions include configure scripts
           # relying on implicit int (e.g. GRAPE 4.8.5), which GCC >= 14 rejects
@@ -244,7 +251,7 @@ runs:
             PKG_CFLAGS="$PKG_CFLAGS -fpermissive"
           fi
           echo "CFLAGS=${CFLAGS:+$CFLAGS }$PKG_CFLAGS" >> "$GITHUB_ENV"
-          export CFLAGS="${CFLAGS:--g -O2} -std=gnu17"
+          export CFLAGS="${CFLAGS:--g -O2} $STD_CFLAGS"
         fi
 
         if [[ "${{ runner.os }}" = "macOS" ]] ; then

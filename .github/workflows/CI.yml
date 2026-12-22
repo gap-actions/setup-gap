@@ -103,3 +103,11 @@ jobs:
           cd $GAPROOT/pkg
           ../bin/BuildPackages.sh grape*
           ! grep -qi '^grape' log/fail.log
+
+      # GAP 4.11 passes the CFLAGS exported by this action to C++ files, too
+      - name: "Compile a C++ kernel module"
+        if: ${{ runner.os != 'Windows' }}
+        shell: bash
+        run: |
+          echo 'int x;' > $RUNNER_TEMP/test.cc
+          $GAPROOT/gac -d -o $RUNNER_TEMP/test.so $RUNNER_TEMP/test.cc
